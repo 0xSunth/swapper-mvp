@@ -8,6 +8,7 @@ import {Test} from 'forge-std/Test.sol';
 contract UnitSwapper is Test {
   address internal _governor = makeAddr('governor');
   address internal _router = makeAddr('router');
+  address internal _job = makeAddr('job');
 
   MockERC20 internal _weth;
   MockERC20 internal _dai;
@@ -32,14 +33,14 @@ contract UnitSwapper is Test {
 
   function test_Provide_WhenPassingValidAmount() public {
     uint256 _amount = 10e18;
-    _provideFromToken(_governor, _amount);
+    _provideWethToken(_governor, _amount);
 
     assertEq(_swapper.wethProvided(_governor), _amount);
     assertEq(_weth.balanceOf(address(_swapper)), _amount);
   }
 
-  function test_Provide_WhenEthReceived() public {
-    uint256 _amount = 10e18;
+  function test_Provide_WhenEthTokensReceived() public {
+    uint256 _amount = 0.1 ether;
     uint256 _beforeEthBalance = address(_swapper).balance;
 
     vm.deal(_governor, _amount);
@@ -52,7 +53,7 @@ contract UnitSwapper is Test {
 
   function test_Withdraw_WhenWethTokensProvided() public {
     uint256 amount = 10e18;
-    _provideFromToken(_governor, amount);
+    _provideWethToken(_governor, amount);
 
     uint256 _beforeWethBalance = _weth.balanceOf(address(_swapper));
     uint256 _beforeWethProvided = _swapper.wethProvided(_governor);
@@ -80,7 +81,7 @@ contract UnitSwapper is Test {
     assertEq(_swapper.ethProvided(_governor), 0);
   }
 
-  function _provideFromToken(address _account, uint256 _amount) internal {
+  function _provideWethToken(address _account, uint256 _amount) internal {
     _weth.mint(_account, _amount);
 
     vm.startPrank(_account);

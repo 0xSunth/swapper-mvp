@@ -18,14 +18,21 @@ contract Swapper is ISwapper, ReentrancyGuard, Ownable {
   IERC20 public immutable DAI;
   IUniswapV2Router02 public immutable ROUTER;
 
+  address public job;
+
   mapping(address => uint256) public ethProvided;
   mapping(address => uint256) public wethProvided;
 
+  modifier onlyJob() {
+    if (msg.sender != job) revert Swapper_OnlyJob();
+    _;
+  }
+
   /**
-   * @notice Initialize both from and to tokens
-   * @param _weth Initial fromToken
-   * @param _dai Initial toToken
-   * @param _governor Initial governor
+   * @notice Initialize both weth and dai tokens
+   * @param _weth Initial weth token address
+   * @param _dai Initial dai token address
+   * @param _governor Initial governor address
    */
   constructor(address _weth, address _dai, address _router, address _governor) Ownable(_governor) {
     if (_weth == address(0) || _dai == address(0) || _router == address(0) || _governor == address(0)) {
@@ -94,6 +101,11 @@ contract Swapper is ISwapper, ReentrancyGuard, Ownable {
 
       emit Withdrawn(msg.sender, _wethProvided);
     }
+  }
+
+  function setKeeperJob(address _job) external onlyOwner {
+    if (_job == address(0)) revert Swapper_ZeroAddress();
+    job = _job;
   }
 
   receive() external payable {
