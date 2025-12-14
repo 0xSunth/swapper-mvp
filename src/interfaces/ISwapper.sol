@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.30;
 
-
 /**
  * @title Swapper Contract
  * @author 0xSunth
- * @notice 
+ * @notice
  */
 interface ISwapper {
   /*///////////////////////////////////////////////////////////////
@@ -14,7 +13,7 @@ interface ISwapper {
 
   event Provided(address indexed owner, uint256 amount);
 
-  event Swapped(address indexed owner, uint256 fromAmount, uint256 toAmount);
+  event Swapped(address indexed owner, uint256 amountIn, uint256 amountOut);
 
   event Withdrawn(address indexed owner, uint256 amount);
 
