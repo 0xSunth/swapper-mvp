@@ -1,72 +1,92 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity 0.8.30;
 
+import {MockERC20} from '../mocks/MockERC20.sol';
+import {ISwapper, Swapper} from 'contracts/Swapper.sol';
 import {Test} from 'forge-std/Test.sol';
-import {Swapper, ISwapper} from 'contracts/Swapper.sol';
-import {MockERC20} from "../mocks/MockERC20.sol";
 
 contract UnitSwapper is Test {
   address internal _governor = makeAddr('governor');
+  address internal _router = makeAddr('router');
 
-  MockERC20 internal _fromToken;
-  MockERC20 internal _toToken;
+  MockERC20 internal _weth;
+  MockERC20 internal _dai;
   Swapper internal _swapper;
 
   function setUp() external {
-    _fromToken = new MockERC20("From", "FROM");
-    _toToken = new MockERC20("To", "TO");
+    _weth = new MockERC20('WETH', 'WETH');
+    _dai = new MockERC20('Dai', 'DAI');
 
     vm.prank(_governor);
-    _swapper = new Swapper(address(_fromToken), address(_toToken), _governor);
+    _swapper = new Swapper(address(_weth), address(_dai), _router, _governor);
   }
 
   function test_ConstructorWithZeroAddress() public {
     vm.expectRevert(ISwapper.Swapper_ZeroAddress.selector);
-    _swapper = new Swapper(address(0), address(_toToken), _governor);
+    _swapper = new Swapper(address(0), address(_dai), _router, _governor);
     vm.expectRevert(ISwapper.Swapper_ZeroAddress.selector);
-    _swapper = new Swapper(address(_fromToken), address(0), _governor);
+    _swapper = new Swapper(address(_weth), address(0), _router, _governor);
+    vm.expectRevert(ISwapper.Swapper_ZeroAddress.selector);
+    _swapper = new Swapper(address(_weth), address(_dai), address(0), _governor);
   }
 
   function test_Provide_WhenPassingValidAmount() public {
-    uint256 amount = 10e18;
-    _provideFromToken(_governor, amount);
+    uint256 _amount = 10e18;
+    _provideFromToken(_governor, _amount);
 
-    assertEq(_swapper.totalDeposits(), amount);
-    assertEq(_swapper.deposits(_governor), amount);
+    assertEq(_swapper.wethProvided(_governor), _amount);
+    assertEq(_weth.balanceOf(address(_swapper)), _amount);
   }
 
-  function test_Swap_WhenAvailableWithLiquidityProvided() public {
-    uint256 amount = 10e18;
-    _provideFromToken(_governor, amount);
+  function test_Provide_WhenEthReceived() public {
+    uint256 _amount = 10e18;
+    uint256 _beforeEthBalance = address(_swapper).balance;
 
-    vm.prank(address(_swapper));
-    _toToken.mint(address(_swapper), amount);
+    vm.deal(_governor, _amount);
+    vm.prank(_governor);
+    (bool ok,) = address(_swapper).call{value: _amount}('');
 
-    _swapper.swap();
-
-    assertEq(_swapper.totalDeposits(), 0);
+    assertEq(_swapper.ethProvided(_governor), _amount);
+    assertEq(address(_swapper).balance, _beforeEthBalance + _amount);
   }
 
-  function test_Withdraw_WhenTokensProvided() public {
+  function test_Withdraw_WhenWethTokensProvided() public {
     uint256 amount = 10e18;
     _provideFromToken(_governor, amount);
 
-    uint256 _prevTotalDeposits = _swapper.totalDeposits();
-    uint256 _deposits = _swapper.deposits(_governor);
+    uint256 _beforeWethBalance = _weth.balanceOf(address(_swapper));
+    uint256 _beforeWethProvided = _swapper.wethProvided(_governor);
 
     vm.prank(address(_governor));
     _swapper.withdraw();
 
-    assertEq(_swapper.totalDeposits(), _prevTotalDeposits - _deposits);
-    assertEq(_swapper.deposits(_governor), _deposits - _deposits);
+    assertEq(_weth.balanceOf(address(_swapper)), _beforeWethBalance - _beforeWethProvided);
+    assertEq(_swapper.wethProvided(_governor), 0);
+  }
+
+  function test_Withdraw_WhenEthTokensProvided() public {
+    uint256 _amount = 10e18;
+    uint256 _beforeEthBalance = address(_swapper).balance;
+    uint256 _beforeEthProvided = _swapper.ethProvided(_governor);
+
+    vm.deal(_governor, _amount);
+    vm.prank(_governor);
+    (bool ok,) = address(_swapper).call{value: _amount}('');
+
+    vm.prank(address(_governor));
+    _swapper.withdraw();
+
+    assertEq(_weth.balanceOf(address(_swapper)), _beforeEthBalance - _beforeEthProvided);
+    assertEq(_swapper.ethProvided(_governor), 0);
   }
 
   function _provideFromToken(address _account, uint256 _amount) internal {
-    _fromToken.mint(_account, _amount);
+    _weth.mint(_account, _amount);
 
     vm.startPrank(_account);
-    _fromToken.approve(address(_swapper), _amount);
+    _weth.approve(address(_swapper), _amount);
     _swapper.provide(_amount);
     vm.stopPrank();
   }
 }
+
